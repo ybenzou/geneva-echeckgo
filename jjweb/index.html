@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>eCheckGo - Structural Health Analysis</title>
+    <link rel="icon" type="image/png" href="asset/icon/Logo.png" />
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "./asset/vendor/three.module.js"
+      }
+    }
+    </script>
+    <script src="asset/vendor/tailwindcss.min.js"></script>
+    <script src="asset/vendor/anime.min.js"></script>
+    <script type="module" src="asset/vendor/model-viewer-3d.js"></script>
+    <style>
+      :root {
+        color-scheme: light;
+      }
+      .glass-panel {
+        background: linear-gradient(180deg, #f7fafc 0%, #eef5ff 100%);
+        box-shadow: 0 18px 45px rgba(15, 23, 42, 0.15);
+      }
+      .card-panel {
+        border: 1px solid rgba(100, 116, 139, 0.35);
+        box-shadow:
+          0 2px 8px rgba(15, 23, 42, 0.06),
+          inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      }
+      .shimmer {
+        background-size: 200% 100%;
+        animation: shimmer 1.6s ease-in-out infinite;
+      }
+      @keyframes shimmer {
+        0% {
+          background-position: 200% 0;
+        }
+        100% {
+          background-position: -200% 0;
+        }
+      }
+      @keyframes floatIn {
+        0% {
+          opacity: 0;
+          transform: translateY(12px) scale(0.96);
+        }
+        100% {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+      .photo-card {
+        animation: floatIn 0.5s ease forwards;
+      }
+      .card-sm {
+        height: 96px;
+      }
+      .card-md {
+        height: 112px;
+      }
+      .card-lg {
+        height: 128px;
+      }
+      .badge {
+        background: rgba(37, 99, 235, 0.92);
+      }
+      .stage {
+        transition: opacity 0.6s ease, transform 0.6s ease;
+      }
+      .stage-hidden {
+        opacity: 0;
+        transform: translateY(16px);
+        pointer-events: none;
+      }
+      .stage-show {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      .log-box {
+        background: rgba(15, 23, 42, 0.04);
+        border: 1px solid rgba(148, 163, 184, 0.4);
+      }
+      .vlm-time {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.35rem 0.6rem;
+        border-radius: 0.5rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+      }
+      .vlm-time-1 {
+        background: linear-gradient(135deg, rgba(129, 140, 248, 0.15) 0%, rgba(56, 189, 248, 0.12) 100%);
+        border: 1px solid rgba(99, 102, 241, 0.25);
+        color: #4338ca;
+      }
+      .vlm-time-2 {
+        background: linear-gradient(135deg, rgba(192, 132, 252, 0.2) 0%, rgba(124, 58, 237, 0.25) 100%);
+        border: 1px solid rgba(124, 58, 237, 0.45);
+        color: #6d28d9;
+      }
+      .vlm-time-value {
+        font-size: 1.25rem;
+        letter-spacing: 0.02em;
+      }
+      .neuron {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #e2e8f0;
+        border: 2px solid #cbd5e1;
+        transition: all 0.4s ease;
+        position: relative;
+      }
+      .neuron.active {
+        background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+        border-color: #6366f1;
+        box-shadow: 0 0 8px rgba(99, 102, 241, 0.6);
+        transform: scale(1.15);
+      }
+      .neuron-layer {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        align-items: center;
+      }
+      .neuron-network {
+        display: flex;
+        gap: 28px;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        z-index: 1;
+      }
+      .neuron-connection {
+        stroke: #cbd5e1;
+        stroke-width: 0.8;
+        stroke-opacity: 0.4;
+        transition: stroke 0.3s ease, stroke-opacity 0.3s ease, stroke-width 0.3s ease;
+      }
+      .neuron-connection.active {
+        stroke: #38bdf8;
+        stroke-width: 1.2;
+        stroke-opacity: 1;
+      }
+      .vlm-theme-purple .neuron.active {
+        background: linear-gradient(135deg, #d946ef 0%, #7c3aed 100%);
+        border-color: #8b5cf6;
+        box-shadow: 0 0 8px rgba(124, 58, 237, 0.6);
+      }
+      .vlm-theme-purple .neuron-connection.active {
+        stroke: #8b5cf6;
+        stroke-width: 1.2;
+        stroke-opacity: 1;
+      }
+      .neuron-network-wrapper {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: 0;
+        flex: 1;
+      }
+      .neuron-connections-svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 0;
+      }
+      @keyframes spin {
+        from {
+          transform: rotate(0deg);
+        }
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .animate-spin {
+        animation: spin 1s linear infinite;
+      }
+      @keyframes explodeToConverge {
+        0% {
+          opacity: 0;
+          transform: translateX(-20px);
+        }
+        30% {
+          opacity: 1;
+        }
+        60% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 1;
+          transform: translateX(0);
+        }
+      }
+      .arrow-explode {
+        animation: explodeToConverge 1.8s ease-out forwards;
+      }
+      .connection-arrow {
+        height: 100%;
+        max-width: 75%;
+        width: auto;
+        object-fit: contain;
+        object-position: center center;
+        clip-path: inset(0 100% 0 0);
+        opacity: 0;
+        margin: 0 auto;
+        display: block;
+      }
+      .connection-arrow.arrow-reveal {
+        animation: arrowRevealLeftToRight 1.8s ease-out forwards;
+      }
+      @keyframes arrowRevealLeftToRight {
+        0% {
+          clip-path: inset(0 100% 0 0);
+          opacity: 0;
+        }
+        20% {
+          opacity: 1;
+        }
+        100% {
+          clip-path: inset(0 0 0 0);
+          opacity: 1;
+        }
+      }
+      .arrow-converge {
+        animation: convergeArrow 1.8s ease-out 0.6s forwards;
+        opacity: 0;
+      }
+      @keyframes convergeArrow {
+        0% {
+          opacity: 0;
+        }
+        50% {
+          opacity: 0.3;
+        }
+        100% {
+          opacity: 1;
+        }
+      }
+      .progress-fast {
+        transition: width 0.6s ease;
+      }
+      .result-img-wrapper {
+        position: relative;
+        overflow: hidden;
+        min-width: 0;
+        min-height: 0;
+        display: block;
+      }
+      .result-img-wrapper .base-img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .result-img-wrapper .crack-overlay {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        pointer-events: none;
+        z-index: 1;
+        mix-blend-mode: overlay;
+        animation: crackHighlight 1.8s ease-in-out infinite;
+      }
+      @keyframes crackHighlight {
+        0%, 100% {
+          opacity: 0.35;
+          filter: brightness(0.85)
+            drop-shadow(0 0 1px rgba(255,80,80,1))
+            drop-shadow(0 0 3px rgba(255,60,60,0.95))
+            drop-shadow(0 0 5px rgba(220,50,50,0.9));
+        }
+        50% {
+          opacity: 1;
+          filter: brightness(1.1)
+            drop-shadow(0 0 2px rgba(255,100,100,1))
+            drop-shadow(0 0 4px rgba(255,70,70,1))
+            drop-shadow(0 0 7px rgba(240,50,50,0.95));
+        }
+      }
+      .pipeline-col {
+        opacity: 0;
+        transform: translateX(-60px);
+        transition: opacity 0.7s ease, transform 0.7s ease;
+      }
+      .pipeline-col.show {
+        opacity: 1;
+        transform: translateX(0);
+      }
+      main {
+        height: calc(100vh - 64px);
+      }
+      .photo-stack {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(3, minmax(0, 1fr));
+        gap: 0.5rem;
+        align-content: stretch;
+      }
+      .photo-stack > div {
+        min-height: 0;
+        overflow: hidden;
+      }
+      .photo-stack > div img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .stage-host {
+        position: relative;
+        width: 100%;
+      }
+      .stage {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #stageLoading {
+        z-index: 2;
+      }
+      #stageAnalysis {
+        z-index: 1;
+      }
+      #pipelineTrack {
+        will-change: transform;
+        backface-visibility: hidden;
+      }
+      .stage-cover {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at top, #eef5ff 0%, #e2e8f0 55%, #e5e7eb 100%);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.4s ease;
+        z-index: 10;
+      }
+      .section-title-line {
+        display: inline-block;
+        width: fit-content;
+        padding-bottom: 6px;
+        background: linear-gradient(90deg, rgba(148,163,184,0.3) 0%, #38bdf8 25%, #34d399 75%, rgba(148,163,184,0.3) 100%) no-repeat;
+        background-size: 100% 2px;
+        background-position: bottom center;
+      }
+      .mode-toggle {
+        position: absolute;
+        top: 1rem;
+        left: 1rem;
+        display: inline-flex;
+        align-items: center;
+        padding: 4px;
+        border-radius: 9999px;
+        background: rgba(148, 163, 184, 0.15);
+        border: 1px solid rgba(148, 163, 184, 0.3);
+        gap: 0;
+      }
+      .mode-toggle-indicator {
+        position: absolute;
+        top: 4px;
+        left: 4px;
+        width: calc(50% - 4px);
+        height: calc(100% - 8px);
+        border-radius: 9999px;
+        background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+        box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+        transition: transform 0.45s cubic-bezier(0.34, 1.2, 0.64, 1);
+        z-index: 0;
+      }
+      .mode-toggle.mode-outdoor .mode-toggle-indicator {
+        transform: translateX(calc(100% + 4px));
+      }
+      .mode-toggle-btn {
+        position: relative;
+        z-index: 1;
+        flex: 1;
+        min-width: 5rem;
+        padding: 0.5rem 1.25rem;
+        border-radius: 9999px;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        color: #64748b;
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        transition: color 0.35s ease;
+      }
+      .mode-toggle-btn:hover:not(:disabled) {
+        color: #475569;
+      }
+      .mode-toggle-btn.active {
+        color: white;
+      }
+      .mode-toggle-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+    </style>
+  </head>
+  <body class="h-screen bg-slate-100 text-slate-900 overflow-hidden flex flex-col">
+    <header class="w-full bg-emerald-50 border-b border-emerald-100">
+      <div class="mx-auto flex w-full max-w-screen-2xl items-center gap-4 pr-6 py-2 lg:pr-10">
+        <img
+          src="asset/logohku.png"
+          alt="HKU"
+          class="h-12 w-auto object-contain"
+        />
+        <div class="h-18 overflow-hidden flex items-center justify-center flex-shrink-0 -my-1">
+          <img
+            src="asset/icon/Logo.png"
+            alt="eCheckGo"
+            class="h-20 w-auto object-contain scale-150 origin-center translate-y-1.5"
+          />
+        </div>
+        <button
+          id="restartButton"
+          class="ml-auto hidden rounded-full border border-slate-300 bg-white px-5 py-1.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 hover:border-slate-400 hover:-translate-y-0.5"
+          onclick="restartFlow()"
+        >
+          Next Set
+        </button>
+      </div>
+    </header>
+
+    <main class="mx-auto flex w-full max-w-screen-2xl flex-1 flex-col items-stretch pr-6 py-4 lg:pr-10 overflow-hidden">
+      <div class="stage-host h-full flex-1">
+        <div id="stageCover" class="stage-cover"></div>
+        <section id="stageLoading" class="stage stage-show w-full h-full relative">
+        <div id="modeToggle" class="mode-toggle" role="group" aria-label="Mode switch">
+          <div class="mode-toggle-indicator"></div>
+          <button type="button" id="modeIndoor" class="mode-toggle-btn active" aria-pressed="true">Indoor</button>
+          <button type="button" id="modeOutdoor" class="mode-toggle-btn" aria-pressed="false">Outdoor</button>
+        </div>
+        <div class="flex flex-col items-center gap-5">
+          <div class="h-42 overflow-hidden flex items-center justify-center">
+            <img
+              src="asset/icon/Logo.png"
+              alt="eCheckGo"
+              class="h-48 w-auto object-contain scale-150 origin-center translate-y-4 drop-shadow-md"
+            />
+          </div>
+          <h1 class="text-2xl font-semibold text-slate-700">
+            Captured Images Loading
+          </h1>
+          <div class="w-full max-w-4xl">
+            <div class="h-3 w-full overflow-hidden rounded-full bg-slate-200">
+              <div
+                id="progressBar"
+                class="h-full w-0 rounded-full bg-gradient-to-r from-sky-400 via-cyan-400 to-emerald-400 shimmer"
+              ></div>
+            </div>
+            <div
+              id="progressText"
+              class="mt-2 text-center text-sm font-medium text-slate-600"
+            >
+              Ready to load
+            </div>
+          </div>
+          <button
+            id="loadButton"
+            class="rounded-full bg-slate-900 px-8 py-3 text-sm font-semibold uppercase tracking-widest text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-slate-800"
+          >
+            Load & Analyze
+          </button>
+        </div>
+
+        <section
+          class="glass-panel mt-8 w-full rounded-2xl border border-slate-200 p-6 lg:p-8"
+        >
+          <div class="section-title-line mb-4 flex-shrink-0 text-xs font-bold uppercase tracking-[0.28em] text-slate-500">
+            Photo Gallery
+          </div>
+          <div
+            id="galleryGrid"
+            class="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6"
+          ></div>
+          <div
+            id="emptyState"
+            class="mt-6 text-center text-sm text-slate-500"
+          >
+            No photos yet. Click “Load & Analyze” to start.
+          </div>
+        </section>
+        </section>
+
+        <section id="stageAnalysis" class="stage stage-hidden w-full h-full relative overflow-hidden">
+          <div id="pipelineTrack" class="flex h-full items-stretch gap-6" style="transition: transform 1.8s ease;">
+
+                <aside class="pipeline-col card-panel flex h-full min-h-0 flex-col rounded-2xl bg-white/70 p-4" style="flex: 0 0 34%; min-width: 34%;">
+                  <div class="section-title-line mb-3 flex-shrink-0 text-xs font-bold uppercase tracking-[0.28em] text-slate-500">
+                    Uploaded Photos
+                  </div>
+                  <div id="uploadedList" class="photo-stack"></div>
+                </aside>
+
+                <div class="pipeline-col h-full flex flex-col opacity-0" style="flex: 0 0 16%; min-width: 16%;">
+              <div id="connectionLine1" class="flex flex-1 min-h-0 w-full items-center justify-center overflow-hidden">
+                <img id="arrowImg1" src="asset/icon/arrow.png" alt="" class="connection-arrow" aria-hidden="true" />
+              </div>
+              <div id="connectionLine2" class="flex flex-1 min-h-0 w-full items-center justify-center overflow-hidden">
+                <img id="arrowImg2" src="asset/icon/arrow.png" alt="" class="connection-arrow" aria-hidden="true" />
+              </div>
+            </div>
+
+            <section id="vlmSection" class="pipeline-col flex h-full min-h-0 flex-col gap-4 opacity-0 overflow-y-auto" style="flex: 0 0 42%; min-width: 42%;">
+              <div class="flex min-h-0 flex-1 flex-col gap-4">
+                <div class="card-panel flex-1 flex min-h-0 flex-col rounded-2xl bg-white/70 p-4">
+                  <div class="section-title-line mb-2 flex-shrink-0 text-xs font-bold uppercase tracking-[0.28em] text-slate-500">
+                    LVLM
+                  </div>
+                  <div id="vlmNetwork1" class="mb-2 flex min-h-0 flex-1 items-center justify-center py-2"></div>
+                  <div
+                    id="vlmTime1"
+                    class="vlm-time vlm-time-1 mb-3 mt-1 self-center opacity-0"
+                  >
+                    <span class="vlm-time-value">0.31s</span>
+                  </div>
+                  <div class="flex items-center gap-4">
+                    <div
+                      id="vlmLoader1"
+                      class="relative h-8 w-8 flex-shrink-0 flex items-center justify-center"
+                    >
+                      <div
+                        id="vlmSpinner1"
+                        class="absolute inset-0 m-auto h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-indigo-500 opacity-0"
+                      ></div>
+                      <svg
+                        id="vlmCheck1"
+                        class="absolute inset-0 h-8 w-8 text-emerald-500 opacity-0"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="3"
+                          d="M5 13l4 4L19 7"
+                        />
+                      </svg>
+                    </div>
+                    <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
+                      <div
+                        id="vlmProgress1"
+                        class="h-full w-0 rounded-full bg-gradient-to-r from-indigo-400 via-sky-400 to-emerald-400"
+                        style="transition: width 0.3s ease;"
+                      ></div>
+                    </div>
+                    <div
+                      id="logOne"
+                      class="log-box h-8 min-w-[200px] flex-shrink-0 rounded-xl px-3 py-2 text-xs text-slate-600 flex items-center"
+                    ></div>
+                  </div>
+                </div>
+
+                <div class="vlm-theme-purple card-panel flex-1 flex min-h-0 flex-col rounded-2xl bg-white/70 p-4">
+                  <div class="section-title-line mb-2 flex-shrink-0 text-xs font-bold uppercase tracking-[0.28em] text-slate-500">
+                    VLM
+                  </div>
+                  <div id="vlmNetwork2" class="mb-2 flex min-h-0 flex-1 items-center justify-center py-2"></div>
+                  <div
+                    id="vlmTime2"
+                    class="vlm-time vlm-time-2 mb-3 mt-1 self-center opacity-0"
+                  >
+                    <span class="vlm-time-value">0.40s</span>
+                  </div>
+                  <div class="flex items-center gap-4">
+                    <div
+                      id="vlmLoader2"
+                      class="relative h-8 w-8 flex-shrink-0 flex items-center justify-center"
+                    >
+                      <div
+                        id="vlmSpinner2"
+                        class="absolute inset-0 m-auto h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-violet-600 opacity-0"
+                      ></div>
+                      <svg
+                        id="vlmCheck2"
+                        class="absolute inset-0 h-8 w-8 text-emerald-500 opacity-0"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="3"
+                          d="M5 13l4 4L19 7"
+                        />
+                      </svg>
+                    </div>
+                    <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
+                      <div
+                        id="vlmProgress2"
+                        class="h-full w-0 rounded-full bg-gradient-to-r from-fuchsia-500 via-purple-500 to-violet-600"
+                        style="transition: width 0.3s ease;"
+                      ></div>
+                    </div>
+                    <div
+                      id="logTwo"
+                      class="log-box h-8 min-w-[200px] flex-shrink-0 rounded-xl px-3 py-2 text-xs text-slate-600 flex items-center"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+                <div id="connectionLine4" class="pipeline-col h-full flex flex-col opacity-0" style="flex: 0 0 16%; min-width: 16%;">
+                  <div id="connectionLine4-1" class="flex flex-1 min-h-0 w-full items-center justify-center overflow-hidden">
+                    <img id="arrowImg4-1" src="asset/icon/arrow.png" alt="" class="connection-arrow" aria-hidden="true" />
+                  </div>
+                  <div id="connectionLine4-2" class="flex flex-1 min-h-0 w-full items-center justify-center overflow-hidden">
+                    <img id="arrowImg4-2" src="asset/icon/arrow.png" alt="" class="connection-arrow" aria-hidden="true" />
+                  </div>
+                </div>
+
+                <section id="resultsSection" class="pipeline-col flex h-full flex-col opacity-0" style="flex: 0 0 38%; min-width: 38%;">
+                  <div class="flex h-full flex-col gap-6" style="min-height: 0;">
+                    <div class="card-panel flex-1 flex flex-col rounded-2xl bg-white/70 p-6" style="min-height: 0;">
+                      <div class="section-title-line mb-4 flex-shrink-0 text-xs font-bold uppercase tracking-[0.28em] text-slate-500">
+                        Detection Results
+                      </div>
+                      <div class="flex-1 flex gap-3" style="min-height: 0;">
+                        <div id="resultImg1" class="result-img-wrapper flex-[2] rounded-2xl shadow-sm border border-slate-200 opacity-0" style="min-width: 0; min-height: 0;">
+                          <img class="base-img" src="asset/Yuanben_final/indoor/5.jpg" alt="Detection" />
+                          <img class="crack-overlay" src="asset/Yuanben_final/indoor/5_mask.png" alt="" aria-hidden="true" />
+                        </div>
+                        <div class="flex-1 flex flex-col gap-3" style="min-width: 0; min-height: 0;">
+                          <img id="resultImg2" src="asset/Yuanben_final/indoor/3.jpg" alt="Result" class="flex-1 w-full rounded-xl object-cover shadow-sm border border-slate-200 opacity-0" style="min-height: 0;" />
+                          <img id="resultImg3" src="asset/Yuanben_final/indoor/4.jpg" alt="Result" class="flex-1 w-full rounded-xl object-cover shadow-sm border border-slate-200 opacity-0" style="min-height: 0;" />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="card-panel flex-1 flex flex-col rounded-2xl bg-white/70 p-6" style="min-height: 0;">
+                      <div class="section-title-line mb-4 flex-shrink-0 text-xs font-bold uppercase tracking-[0.28em] text-slate-500">
+                        3D Reconstruction Preview
+                      </div>
+                      <div class="flex-1 flex items-center justify-center rounded-xl overflow-hidden" style="min-height: 0;">
+                        <img id="resultGif" src="asset/Yuanben_final/indoor/3D_gif.gif" alt="3D Preview" class="h-full w-full object-cover rounded-xl opacity-0" />
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                <div id="connectionLine7" class="pipeline-col h-full flex items-center justify-center opacity-0" style="flex: 0 0 16%; min-width: 16%;">
+                  <div class="flex h-full w-full items-center justify-center overflow-hidden">
+                    <img id="arrowImg7" src="asset/icon/arrow.png" alt="" class="connection-arrow" aria-hidden="true" />
+                  </div>
+                </div>
+
+                <section id="modelSection" class="pipeline-col flex h-full flex-col opacity-0" style="flex: 0 0 100%; min-width: 100%;">
+                  <div class="card-panel flex h-full flex-col rounded-2xl bg-white/70 p-6" style="min-height: 0;">
+                    <div class="section-title-line mb-4 flex-shrink-0 text-xs font-bold uppercase tracking-[0.28em] text-slate-500">
+                      Interactive 3D Model
+                    </div>
+                    <div class="flex-1 rounded-xl overflow-hidden" style="min-height: 0;">
+                      <canvas id="modelCanvas" style="width: 100%; height: 100%; display: block;"></canvas>
+                    </div>
+                  </div>
+                </section>
+
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      const progressBar = document.getElementById("progressBar");
+      const progressText = document.getElementById("progressText");
+      const loadButton = document.getElementById("loadButton");
+      const galleryGrid = document.getElementById("galleryGrid");
+      const emptyState = document.getElementById("emptyState");
+      const stageLoading = document.getElementById("stageLoading");
+      const stageAnalysis = document.getElementById("stageAnalysis");
+      const stageCover = document.getElementById("stageCover");
+      const pipelineCols = Array.from(
+        document.querySelectorAll(".pipeline-col")
+      );
+      const uploadedList = document.getElementById("uploadedList");
+
+      const photoPlan = [
+        { size: "card-lg", badge: "✓", wait: 700, progress: 14 },
+        { size: "card-md", badge: "✓", wait: 800, progress: 32 },
+        { size: "card-sm", badge: "✓", wait: 900, progress: 50 },
+        { size: "card-md", badge: "✓", wait: 1000, progress: 68 },
+        { size: "card-lg", badge: "✓", wait: 1200, progress: 86 },
+        { size: "card-sm", badge: "✓", wait: 1400, progress: 100 },
+      ];
+
+      let isOutdoorMode = false;
+      const modeToggleEl = document.getElementById("modeToggle");
+      const modeIndoorBtn = document.getElementById("modeIndoor");
+      const modeOutdoorBtn = document.getElementById("modeOutdoor");
+
+      function syncModeToggleUI() {
+        modeToggleEl.classList.toggle("mode-outdoor", isOutdoorMode);
+        modeIndoorBtn.classList.toggle("active", !isOutdoorMode);
+        modeOutdoorBtn.classList.toggle("active", isOutdoorMode);
+        modeIndoorBtn.setAttribute("aria-pressed", String(!isOutdoorMode));
+        modeOutdoorBtn.setAttribute("aria-pressed", String(isOutdoorMode));
+      }
+
+      // Mode is display-only; switching is driven by Next Set.
+      modeIndoorBtn.disabled = true;
+      modeOutdoorBtn.disabled = true;
+      syncModeToggleUI();
+
+      const getPhotoSrc = (index) => {
+        const photoNumber = index + 1;
+        if (isOutdoorMode) {
+          return `asset/Yuanben_final/outdoor/${photoNumber}.jpg`;
+        }
+        return `asset/Yuanben_final/indoor/${photoNumber}.jpg`;
+      };
+
+      const createCard = (size, badge, index) => {
+        const wrapper = document.createElement("div");
+        wrapper.className =
+          "photo-card relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm";
+        wrapper.style.animationDelay = "0.05s";
+
+        const img = document.createElement("img");
+        img.src = getPhotoSrc(index);
+        img.alt = "Captured";
+        img.className = `h-full w-full object-cover ${size}`;
+
+        const badgeEl = document.createElement("div");
+        badgeEl.className =
+          "badge absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold text-white";
+        badgeEl.textContent = badge;
+
+        wrapper.appendChild(img);
+        wrapper.appendChild(badgeEl);
+        return wrapper;
+      };
+
+      const createListItem = (index) => {
+        const item = document.createElement("div");
+        item.className =
+          "min-h-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm flex";
+
+        const img = document.createElement("img");
+        img.src = getPhotoSrc(index);
+        img.alt = `Upload ${index + 1}`;
+        img.className = "h-full w-full object-cover";
+
+        item.appendChild(img);
+        return item;
+      };
+
+      async function runSequence() {
+        progressBar.style.width = "0%";
+        progressText.textContent = "Loading 0%";
+        for (let i = 0; i < photoPlan.length; i += 1) {
+          const item = photoPlan[i];
+          await new Promise((resolve) => setTimeout(resolve, item.wait));
+          if (i === 0) {
+            emptyState.classList.add("hidden");
+          }
+          galleryGrid.appendChild(createCard(item.size, item.badge, i));
+          progressBar.style.width = `${item.progress}%`;
+          progressText.textContent = `Loading ${item.progress}%`;
+        }
+      }
+
+      function showAnalysisStage() {
+        stageAnalysis.classList.remove("stage-hidden");
+        stageAnalysis.style.opacity = "0";
+        stageAnalysis.style.pointerEvents = "none";
+        stageAnalysis.style.zIndex = "1";
+        stageLoading.style.zIndex = "2";
+        
+        anime
+          .timeline({ easing: "easeInOutQuad" })
+          .add({
+            targets: stageLoading,
+            opacity: [1, 0],
+            translateY: [0, -20],
+            scale: [1, 0.97],
+            duration: 700,
+            easing: "easeInQuad",
+            begin: () => {
+              stageAnalysis.style.zIndex = "3";
+            },
+          })
+          .add(
+            {
+              targets: stageAnalysis,
+              opacity: [0, 1],
+              translateY: [30, 0],
+              scale: [0.97, 1],
+              duration: 800,
+              easing: "easeOutQuad",
+              begin: () => {
+                stageAnalysis.style.pointerEvents = "auto";
+                const photoCol = document.querySelector(".pipeline-col:first-child");
+                if (photoCol) {
+                  setTimeout(() => {
+                    photoCol.classList.add("show");
+                  }, 0);
+                }
+              },
+              complete: () => {
+                stageLoading.style.display = "none";
+                stageLoading.style.zIndex = "";
+                stageAnalysis.style.opacity = "";
+                stageAnalysis.style.transform = "";
+                stageAnalysis.style.zIndex = "";
+              },
+            },
+            "-=250"
+          );
+      }
+
+      function runLogs(target, speed, totalDuration, onComplete) {
+        const lines = [
+          "Initializing vision pipeline...",
+          "Parsing multi-modal context...",
+          "Tokenizing spatial cues...",
+          "Mapping edges and contours...",
+          "Running alignment checks...",
+          "Aggregating feature vectors...",
+          "Updating latent reasoning...",
+          "Finalizing inference batch..."
+        ];
+        const totalLines = Math.floor(totalDuration / speed);
+        let index = 0;
+        target.style.opacity = "1";
+        
+        const showNext = () => {
+          if (index >= totalLines - 1) {
+            anime({
+              targets: target,
+              opacity: [1, 0],
+              duration: 300,
+              easing: "easeInQuad",
+              complete: () => {
+                target.textContent = "Reasoning complete";
+                anime({
+                  targets: target,
+                  opacity: [0, 1],
+                  duration: 300,
+                  easing: "easeOutQuad",
+                  complete: () => {
+                    if (onComplete) onComplete();
+                  }
+                });
+              }
+            });
+            return;
+          }
+          
+          anime({
+            targets: target,
+            opacity: [1, 0],
+            duration: 300,
+            easing: "easeInQuad",
+            complete: () => {
+              target.textContent = lines[index % lines.length];
+              anime({
+                targets: target,
+                opacity: [0, 1],
+                duration: 300,
+                easing: "easeOutQuad",
+                complete: () => {
+                  index += 1;
+                  setTimeout(showNext, speed - 600);
+                }
+              });
+            }
+          });
+        };
+        
+        target.textContent = lines[0];
+        setTimeout(showNext, speed);
+      }
+
+      function createNeuralNetwork(containerId, layers = [4, 6, 8, 10, 10, 10, 8, 6, 4, 1]) {
+        return new Promise((resolve) => {
+          const container = document.getElementById(containerId);
+          container.innerHTML = "";
+          
+          const wrapper = document.createElement("div");
+          wrapper.className = "neuron-network-wrapper";
+          
+          const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("class", "neuron-connections-svg");
+          
+          const network = document.createElement("div");
+          network.className = "neuron-network";
+          
+          const neurons = [];
+          layers.forEach((layerSize, layerIndex) => {
+            const layer = document.createElement("div");
+            layer.className = "neuron-layer";
+            
+            const layerNeurons = [];
+            for (let i = 0; i < layerSize; i += 1) {
+              const neuron = document.createElement("div");
+              neuron.className = "neuron";
+              neuron.dataset.layer = layerIndex;
+              neuron.dataset.index = i;
+              layer.appendChild(neuron);
+              layerNeurons.push(neuron);
+            }
+            neurons.push(layerNeurons);
+            network.appendChild(layer);
+          });
+          
+          wrapper.appendChild(svg);
+          wrapper.appendChild(network);
+          container.appendChild(wrapper);
+          
+          const connectionGroups = [];
+          requestAnimationFrame(() => {
+            const rect = wrapper.getBoundingClientRect();
+            svg.setAttribute("viewBox", `0 0 ${Math.max(rect.width, 1)} ${Math.max(rect.height, 1)}`);
+            svg.setAttribute("width", "100%");
+            svg.setAttribute("height", "100%");
+            
+            for (let i = 0; i < neurons.length - 1; i++) {
+              const group = [];
+              const fromLayer = neurons[i];
+              const toLayer = neurons[i + 1];
+              fromLayer.forEach((fromNeuron, fromIdx) => {
+                const fromR = fromNeuron.getBoundingClientRect();
+                const fromX = fromR.left - rect.left + fromR.width / 2;
+                const fromY = fromR.top - rect.top + fromR.height / 2;
+                toLayer.forEach((toNeuron, toIdx) => {
+                  const toR = toNeuron.getBoundingClientRect();
+                  const toX = toR.left - rect.left + toR.width / 2;
+                  const toY = toR.top - rect.top + toR.height / 2;
+                  const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                  line.setAttribute("x1", fromX);
+                  line.setAttribute("y1", fromY);
+                  line.setAttribute("x2", toX);
+                  line.setAttribute("y2", toY);
+                  line.setAttribute("stroke", "#cbd5e1");
+                  line.setAttribute("stroke-opacity", "0.4");
+                  line.setAttribute("stroke-width", "0.8");
+                  line.classList.add("neuron-connection");
+                  line.dataset.fromIdx = fromIdx;
+                  line.dataset.toIdx = toIdx;
+                  svg.appendChild(line);
+                  group.push(line);
+                });
+              });
+              connectionGroups.push(group);
+            }
+            resolve({ neurons, connectionGroups });
+          });
+        });
+      }
+
+      function animateNeuralNetwork(neurons, duration = 4000) {
+        const totalLayers = neurons.length;
+        const delayPerLayer = duration / totalLayers;
+        const isLastLayer = (layerIndex) => layerIndex === totalLayers - 1;
+        
+        neurons.forEach((layer, layerIndex) => {
+          setTimeout(() => {
+            layer.forEach((neuron, neuronIndex) => {
+              setTimeout(() => {
+                neuron.classList.add("active");
+                if (!isLastLayer(layerIndex)) {
+                  setTimeout(() => {
+                    neuron.classList.remove("active");
+                  }, delayPerLayer * 0.6);
+                }
+              }, neuronIndex * 80);
+            });
+          }, layerIndex * delayPerLayer);
+        });
+      }
+
+      function animateConnectionLine(lineIndex) {
+        return new Promise((resolve) => {
+          const arrowIdMap = { 1: "arrowImg1", 2: "arrowImg2", 5: "arrowImg4-1", 6: "arrowImg4-2", 7: "arrowImg7" };
+          const arrowId = arrowIdMap[lineIndex];
+          const arrowEl = arrowId ? document.getElementById(arrowId) : null;
+          const arrows = arrowEl ? [arrowEl] : [];
+          
+          let lineContainer;
+          if (lineIndex === 5 || lineIndex === 6) {
+            lineContainer = document.getElementById("connectionLine4");
+          } else if (lineIndex === 7) {
+            lineContainer = document.getElementById("connectionLine7");
+          } else {
+            lineContainer = document.getElementById(`connectionLine${lineIndex}`);
+          }
+          
+          if (lineIndex === 5 || lineIndex === 6) {
+            document.getElementById("connectionLine4").style.opacity = "1";
+          } else if (lineContainer) {
+            lineContainer.style.opacity = "1";
+          }
+          
+          setTimeout(() => {
+            arrows.forEach((arrow, index) => {
+              setTimeout(() => {
+                arrow.classList.add("arrow-reveal");
+              }, index * 100);
+            });
+            
+            setTimeout(() => {
+              resolve();
+            }, 1800);
+          }, 100);
+        });
+      }
+
+      function startVLMAnimation(vlmIndex) {
+        return new Promise(async (resolve) => {
+          const { neurons, connectionGroups } = await createNeuralNetwork(`vlmNetwork${vlmIndex}`);
+          const progressBar = document.getElementById(`vlmProgress${vlmIndex}`);
+          const spinner = document.getElementById(`vlmSpinner${vlmIndex}`);
+          const checkIcon = document.getElementById(`vlmCheck${vlmIndex}`);
+          const logBox = document.getElementById(vlmIndex === 1 ? "logOne" : "logTwo");
+          const timeDisplay = document.getElementById(`vlmTime${vlmIndex}`);
+          
+          spinner.style.opacity = "1";
+          checkIcon.style.opacity = "0";
+          logBox.textContent = "";
+          progressBar.style.width = "0%";
+          timeDisplay.style.opacity = "0";
+          
+          const totalDuration = 3000;
+          const intervalPerLayer = 300;
+          const totalLayers = neurons.length;
+          const sparseRatio = 0.55;
+          const seededRandom = (seed) => {
+            let s = seed;
+            return () => {
+              s = (s * 9301 + 49297) % 233280;
+              return s / 233280;
+            };
+          };
+          const rng = seededRandom(vlmIndex * 7 + 13);
+          
+          let timeAcc = 0;
+          for (let layerIndex = 0; layerIndex < totalLayers; layerIndex++) {
+            const layer = neurons[layerIndex];
+            const layerProgress = ((layerIndex + 1) / totalLayers) * 100;
+            const activeCount = layerIndex === totalLayers - 1
+              ? layer.length
+              : Math.max(1, Math.floor(layer.length * sparseRatio));
+            const indices = [...Array(layer.length).keys()]
+              .sort(() => rng() - 0.5)
+              .slice(0, activeCount);
+            
+            setTimeout(() => {
+              progressBar.style.width = `${layerProgress}%`;
+              indices.forEach((i) => layer[i].classList.add("active"));
+              if (layerIndex > 0) {
+                connectionGroups[layerIndex - 1].forEach((line) => {
+                  const fromIdx = parseInt(line.dataset.fromIdx, 10);
+                  const toIdx = parseInt(line.dataset.toIdx, 10);
+                  const fromNeuron = neurons[layerIndex - 1][fromIdx];
+                  const toNeuron = neurons[layerIndex][toIdx];
+                  if (fromNeuron.classList.contains("active") && toNeuron.classList.contains("active")) {
+                    line.classList.add("active");
+                  }
+                });
+              }
+            }, timeAcc);
+            timeAcc += intervalPerLayer;
+          }
+          
+          setTimeout(() => {
+            progressBar.style.width = "100%";
+            setTimeout(() => {
+              spinner.style.opacity = "0";
+              anime({
+                targets: checkIcon,
+                opacity: [0, 1],
+                scale: [0.8, 1],
+                duration: 400,
+                easing: "easeOutQuad",
+              });
+              anime({
+                targets: timeDisplay,
+                opacity: [0, 1],
+                duration: 400,
+                easing: "easeOutQuad",
+                complete: () => {
+                  resolve();
+                },
+              });
+            }, 300);
+          }, totalDuration);
+          
+          runLogs(logBox, vlmIndex === 1 ? 500 : 550, totalDuration);
+        });
+      }
+
+      async function startAnalysisView() {
+        const resultImg1 = document.querySelector("#resultImg1 .base-img");
+        const resultCrack = document.querySelector("#resultImg1 .crack-overlay");
+        const resultImg2 = document.getElementById("resultImg2");
+        const resultImg3 = document.getElementById("resultImg3");
+        const resultGif = document.getElementById("resultGif");
+        const modelCanvas = document.getElementById("modelCanvas");
+        const vlmTimeValue1 = document.querySelector("#vlmTime1 .vlm-time-value");
+        const vlmTimeValue2 = document.querySelector("#vlmTime2 .vlm-time-value");
+        if (isOutdoorMode) {
+          if (vlmTimeValue1) vlmTimeValue1.textContent = "0.35s";
+          if (vlmTimeValue2) vlmTimeValue2.textContent = "0.38s";
+          if (resultImg1) resultImg1.src = "asset/Yuanben_final/outdoor/3.jpg";
+          if (resultCrack) {
+            resultCrack.src = "asset/Yuanben_final/outdoor/3_mask.png";
+            resultCrack.style.display = "";
+          }
+          if (resultImg2) resultImg2.src = "asset/Yuanben_final/outdoor/4.jpg";
+          if (resultImg3) resultImg3.src = "asset/Yuanben_final/outdoor/5.jpg";
+          if (resultGif) resultGif.src = "asset/Yuanben_final/outdoor/outdoor_gif.gif";
+        } else {
+          if (vlmTimeValue1) vlmTimeValue1.textContent = "0.31s";
+          if (vlmTimeValue2) vlmTimeValue2.textContent = "0.40s";
+          if (resultImg1) resultImg1.src = "asset/Yuanben_final/indoor/5.jpg";
+          if (resultCrack) {
+            resultCrack.src = "asset/Yuanben_final/indoor/5_mask.png";
+            resultCrack.style.display = "";
+          }
+          if (resultImg2) resultImg2.src = "asset/Yuanben_final/indoor/3.jpg";
+          if (resultImg3) resultImg3.src = "asset/Yuanben_final/indoor/4.jpg";
+          if (resultGif) resultGif.src = "asset/Yuanben_final/indoor/3D_gif.gif";
+        }
+        uploadedList.innerHTML = "";
+        const totalDuration = 3000;
+        const delayPerItem = totalDuration / 6;
+        
+        for (let i = 0; i < 6; i += 1) {
+          setTimeout(() => {
+            const item = createListItem(i);
+            item.style.opacity = "0";
+            item.style.transform = "translateY(20px) scale(0.95)";
+            uploadedList.appendChild(item);
+            
+            anime({
+              targets: item,
+              opacity: [0, 1],
+              translateY: [20, 0],
+              scale: [0.95, 1],
+              duration: 600,
+              easing: "easeOutCubic",
+            });
+          }, i * delayPerItem);
+        }
+        
+        await new Promise((resolve) => setTimeout(resolve, totalDuration + 500));
+        
+        const connectionContainer = document.querySelector(".pipeline-col:nth-child(2)");
+        connectionContainer.classList.add("show");
+        connectionContainer.style.opacity = "1";
+        
+        await Promise.all([
+          animateConnectionLine(1),
+          animateConnectionLine(2)
+        ]);
+        
+        const vlmSection = document.getElementById("vlmSection");
+        vlmSection.classList.add("show");
+        anime({
+          targets: vlmSection,
+          opacity: [0, 1],
+          duration: 600,
+          easing: "easeOutQuad",
+        });
+        
+        await Promise.all([
+          startVLMAnimation(1),
+          new Promise((resolve) => setTimeout(() => startVLMAnimation(2).then(resolve), 800))
+        ]);
+        
+        const connectionLine4 = document.getElementById("connectionLine4");
+        connectionLine4.classList.add("show");
+        
+        const track = document.getElementById("pipelineTrack");
+        const vlm = document.getElementById("vlmSection");
+        const scrollDistance = vlm.offsetLeft;
+        anime({
+          targets: track,
+          translateX: [0, -scrollDistance],
+          duration: 1800,
+          easing: "easeInOutQuad",
+        });
+        
+        anime({
+          targets: connectionLine4,
+          opacity: [0, 1],
+          duration: 600,
+          easing: "easeOutQuad",
+        });
+        
+        await Promise.all([
+          animateConnectionLine(5),
+          animateConnectionLine(6)
+        ]);
+        
+        const resultsSection = document.getElementById("resultsSection");
+        resultsSection.classList.add("show");
+        await new Promise((resolve) => {
+          anime({
+            targets: resultsSection,
+            opacity: [0, 1],
+            duration: 600,
+            easing: "easeOutQuad",
+            complete: resolve,
+          });
+        });
+        
+        const revealTargets = ["#resultImg1", "#resultImg2", "#resultImg3", "#resultGif"];
+        for (let i = 0; i < revealTargets.length; i++) {
+          await new Promise((resolve) => {
+            anime({
+              targets: revealTargets[i],
+              opacity: [0, 1],
+              scale: [0.92, 1],
+              duration: 500,
+              easing: "easeOutQuad",
+              complete: resolve,
+            });
+          });
+          if (i < revealTargets.length - 1) {
+            await new Promise((resolve) => setTimeout(resolve, 300));
+          }
+        }
+        
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        
+        const connectionLine7 = document.getElementById("connectionLine7");
+        connectionLine7.classList.add("show");
+        const modelSection = document.getElementById("modelSection");
+        
+        const scrollToModel = modelSection.offsetLeft;
+        await new Promise((resolve) => {
+          anime({
+            targets: track,
+            translateX: -scrollToModel,
+            duration: 2000,
+            easing: "easeInOutQuad",
+            complete: resolve,
+          });
+        });
+        
+        anime({
+          targets: connectionLine7,
+          opacity: [0, 1],
+          duration: 600,
+          easing: "easeOutQuad",
+        });
+        
+        await animateConnectionLine(7);
+        
+        modelSection.classList.add("show");
+        if (modelCanvas && window.initModelViewer) {
+          initModelViewer(modelCanvas);
+          if (isOutdoorMode) {
+            loadModel("asset/Yuanben_final/outdoor/outdoor_3D_defect.glb", "glb");
+          } else {
+            loadModel("asset/Yuanben_final/indoor/indoor_3D_defect_.ply", "ply");
+          }
+        }
+        await new Promise((resolve) => {
+          anime({
+            targets: modelSection,
+            opacity: [0, 1],
+            duration: 800,
+            easing: "easeOutQuad",
+            complete: resolve,
+          });
+        });
+        
+        enableWheelScroll();
+      }
+      
+      function enableWheelScroll() {
+        const track = document.getElementById("pipelineTrack");
+        const container = document.getElementById("stageAnalysis");
+        const modelSection = document.getElementById("modelSection");
+        const maxScroll = modelSection.offsetLeft;
+        let currentX = -maxScroll;
+        let rafId = null;
+        
+        track.style.transition = "none";
+        track.style.transform = `translate3d(${currentX}px, 0, 0)`;
+        
+        const applyScroll = () => {
+          track.style.transform = `translate3d(${currentX}px, 0, 0)`;
+          rafId = null;
+        };
+        
+        container.addEventListener("wheel", (e) => {
+          if (e.target.closest("#modelCanvas")) {
+            return;
+          }
+          e.preventDefault();
+          const delta = e.deltaY !== 0 ? e.deltaY : e.deltaX;
+          const newX = Math.max(-maxScroll, Math.min(0, currentX - delta * 0.8));
+          if (newX === currentX) return;
+          currentX = newX;
+          if (rafId === null) {
+            rafId = requestAnimationFrame(applyScroll);
+          }
+        }, { passive: false });
+      }
+
+      loadButton.addEventListener("click", async () => {
+        loadButton.disabled = true;
+        loadButton.classList.add("cursor-not-allowed", "opacity-60");
+        galleryGrid.innerHTML = "";
+        emptyState.classList.remove("hidden");
+        document.getElementById("restartButton").classList.remove("hidden");
+        await runSequence();
+        showAnalysisStage();
+        startAnalysisView();
+      });
+
+      function restartFlow() {
+        if (window.disposeModelViewer) disposeModelViewer();
+        isOutdoorMode = !isOutdoorMode;
+        syncModeToggleUI();
+
+        const track = document.getElementById("pipelineTrack");
+        track.style.transition = "none";
+        track.style.transform = "";
+        
+        document.querySelectorAll(".pipeline-col").forEach((col) => {
+          col.classList.remove("show");
+          col.style.opacity = "";
+          col.style.transform = "";
+        });
+        
+        document.querySelectorAll("#arrowImg1, #arrowImg2, #arrowImg4-1, #arrowImg4-2, #arrowImg7").forEach((img) => {
+          img.classList.remove("arrow-reveal");
+          img.style.clipPath = "inset(0 100% 0 0)";
+          img.style.opacity = "0";
+        });
+        
+        ["vlmProgress1", "vlmProgress2"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.style.width = "0%";
+        });
+        ["vlmSpinner1", "vlmSpinner2", "vlmCheck1", "vlmCheck2", "vlmTime1", "vlmTime2"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.style.opacity = "0";
+        });
+        ["vlmNetwork1", "vlmNetwork2"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.innerHTML = "";
+        });
+        ["logOne", "logTwo"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) { el.textContent = ""; el.style.opacity = ""; }
+        });
+        ["resultImg1", "resultImg2", "resultImg3", "resultGif"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) { el.style.opacity = "0"; el.style.transform = ""; }
+        });
+        
+        const modelSection = document.getElementById("modelSection");
+        modelSection.style.opacity = "0";
+        
+        stageLoading.style.display = "";
+        stageLoading.style.opacity = "1";
+        stageLoading.style.transform = "";
+        stageLoading.classList.add("stage-show");
+        
+        stageAnalysis.classList.add("stage-hidden");
+        stageAnalysis.style.opacity = "";
+        stageAnalysis.style.transform = "";
+        
+        stageCover.style.opacity = "0";
+        
+        progressBar.style.width = "0%";
+        progressText.textContent = "Ready to load";
+        galleryGrid.innerHTML = "";
+        uploadedList.innerHTML = "";
+        emptyState.classList.remove("hidden");
+        
+        loadButton.disabled = false;
+        loadButton.classList.remove("cursor-not-allowed", "opacity-60");
+        
+        document.getElementById("restartButton").classList.add("hidden");
+      }
+    </script>
+  </body>
+</html>

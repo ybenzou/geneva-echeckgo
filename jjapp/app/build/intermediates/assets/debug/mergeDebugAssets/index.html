@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>eCheckGo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/animejs@3.2.1/lib/anime.min.js"></script>
+    <style>
+      :root {
+        color-scheme: light;
+      }
+      .glass-panel {
+        background: linear-gradient(180deg, #f7fafc 0%, #eef5ff 100%);
+        box-shadow: 0 18px 45px rgba(15, 23, 42, 0.15);
+      }
+      .shimmer {
+        background-size: 200% 100%;
+        animation: shimmer 1.6s ease-in-out infinite;
+      }
+      @keyframes shimmer {
+        0% {
+          background-position: 200% 0;
+        }
+        100% {
+          background-position: -200% 0;
+        }
+      }
+      @keyframes floatIn {
+        0% {
+          opacity: 0;
+          transform: translateY(12px) scale(0.96);
+        }
+        100% {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+      .photo-card {
+        animation: floatIn 0.5s ease forwards;
+      }
+      .card-sm {
+        height: 96px;
+      }
+      .card-md {
+        height: 112px;
+      }
+      .card-lg {
+        height: 128px;
+      }
+      .badge {
+        background: rgba(37, 99, 235, 0.92);
+      }
+      .stage {
+        transition: opacity 0.6s ease, transform 0.6s ease;
+      }
+      .stage-hidden {
+        opacity: 0;
+        transform: translateY(16px);
+        pointer-events: none;
+      }
+      .stage-show {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      .log-box {
+        background: rgba(15, 23, 42, 0.04);
+        border: 1px solid rgba(148, 163, 184, 0.4);
+      }
+      .progress-fast {
+        transition: width 0.6s ease;
+      }
+      .pipeline-col {
+        opacity: 0;
+        transform: translateX(-60px);
+        transition: opacity 0.7s ease, transform 0.7s ease;
+      }
+      .pipeline-col.show {
+        opacity: 1;
+        transform: translateX(0);
+      }
+      .stage-host {
+        position: relative;
+        width: 100%;
+      }
+      .stage-cover {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at top, #eef5ff 0%, #e2e8f0 55%, #e5e7eb 100%);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.4s ease;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-slate-100 text-slate-900">
+    <header class="w-full bg-emerald-50 border-b border-emerald-100">
+      <div class="mx-auto flex w-full max-w-screen-2xl items-center gap-4 px-6 py-2 lg:px-10">
+        <img
+          src="../asset/logohku.png"
+          alt="HKU"
+          class="h-12 w-auto object-contain"
+        />
+        <div class="text-lg font-semibold tracking-wide text-slate-800">
+          eCheckGo
+        </div>
+      </div>
+    </header>
+
+    <main class="mx-auto flex w-full max-w-screen-2xl flex-col items-center px-6 py-6 lg:px-10">
+      <div class="stage-host">
+        <div id="stageCover" class="stage-cover"></div>
+        <section id="stageLoading" class="stage stage-show w-full">
+        <div class="flex flex-col items-center gap-5">
+          <img
+            src="../asset/logo.png"
+            alt="eCheckGo"
+            class="h-32 w-auto object-contain drop-shadow-md"
+          />
+          <h1 class="text-2xl font-semibold text-slate-700">
+            Captured Images Loading
+          </h1>
+          <div class="w-full max-w-4xl">
+            <div class="h-3 w-full overflow-hidden rounded-full bg-slate-200">
+              <div
+                id="progressBar"
+                class="h-full w-0 rounded-full bg-gradient-to-r from-sky-400 via-cyan-400 to-emerald-400 shimmer"
+              ></div>
+            </div>
+            <div
+              id="progressText"
+              class="mt-2 text-center text-sm font-medium text-slate-600"
+            >
+              Ready to load
+            </div>
+          </div>
+          <button
+            id="loadButton"
+            class="rounded-full bg-slate-900 px-8 py-3 text-sm font-semibold uppercase tracking-widest text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-slate-800"
+          >
+            Load & Analyze
+          </button>
+        </div>
+
+        <section
+          class="glass-panel mt-8 w-full rounded-2xl border border-slate-200 p-6 lg:p-8"
+        >
+          <div class="mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">
+            Photo Gallery
+          </div>
+          <div
+            id="galleryGrid"
+            class="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6"
+          ></div>
+          <div
+            id="emptyState"
+            class="mt-6 text-center text-sm text-slate-500"
+          >
+            No photos yet. Click “Load & Analyze” to start.
+          </div>
+        </section>
+        </section>
+
+        <section id="stageAnalysis" class="stage stage-hidden w-full">
+          <div class="mt-2 grid w-full min-h-[70vh] grid-cols-12 gap-6">
+            <aside class="pipeline-col col-span-12 rounded-2xl border border-slate-200 bg-white/70 p-4 lg:col-span-4">
+            <div class="mb-4 text-xs font-semibold uppercase tracking-[0.28em] text-slate-500">
+              Uploaded Photos
+            </div>
+            <div id="uploadedList" class="flex flex-col gap-4"></div>
+            </aside>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      const progressBar = document.getElementById("progressBar");
+      const progressText = document.getElementById("progressText");
+      const loadButton = document.getElementById("loadButton");
+      const galleryGrid = document.getElementById("galleryGrid");
+      const emptyState = document.getElementById("emptyState");
+      const stageLoading = document.getElementById("stageLoading");
+      const stageAnalysis = document.getElementById("stageAnalysis");
+      const stageCover = document.getElementById("stageCover");
+      const pipelineCols = Array.from(
+        document.querySelectorAll(".pipeline-col")
+      );
+      const uploadedList = document.getElementById("uploadedList");
+      const logOne = document.getElementById("logOne");
+      const logTwo = document.getElementById("logTwo");
+      const vlmProgress1 = document.getElementById("vlmProgress1");
+      const vlmProgress2 = document.getElementById("vlmProgress2");
+
+      const photoPlan = [
+        { size: "card-lg", badge: "✓", wait: 700, progress: 14 },
+        { size: "card-md", badge: "↑", wait: 800, progress: 32 },
+        { size: "card-sm", badge: "✓", wait: 900, progress: 50 },
+        { size: "card-md", badge: "↑", wait: 1000, progress: 68 },
+        { size: "card-lg", badge: "✓", wait: 1200, progress: 86 },
+        { size: "card-sm", badge: "↑", wait: 1400, progress: 100 },
+      ];
+
+      const createCard = (size, badge) => {
+        const wrapper = document.createElement("div");
+        wrapper.className =
+          "photo-card relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm";
+        wrapper.style.animationDelay = "0.05s";
+
+        const img = document.createElement("img");
+        img.src = "../asset/logo.png";
+        img.alt = "Captured";
+        img.className = `h-full w-full object-cover ${size}`;
+
+        const badgeEl = document.createElement("div");
+        badgeEl.className =
+          "badge absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold text-white";
+        badgeEl.textContent = badge;
+
+        wrapper.appendChild(img);
+        wrapper.appendChild(badgeEl);
+        return wrapper;
+      };
+
+      const createListItem = (index) => {
+        const item = document.createElement("div");
+        item.className =
+          "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm";
+
+        const img = document.createElement("img");
+        img.src = "../asset/logo.png";
+        img.alt = `Upload ${index + 1}`;
+        img.className = "h-28 w-full object-cover";
+
+        item.appendChild(img);
+        return item;
+      };
+
+      async function runSequence() {
+        progressBar.style.width = "0%";
+        progressText.textContent = "Loading 0%";
+        for (let i = 0; i < photoPlan.length; i += 1) {
+          const item = photoPlan[i];
+          await new Promise((resolve) => setTimeout(resolve, item.wait));
+          if (i === 0) {
+            emptyState.classList.add("hidden");
+          }
+          galleryGrid.appendChild(createCard(item.size, item.badge));
+          progressBar.style.width = `${item.progress}%`;
+          progressText.textContent = `Loading ${item.progress}%`;
+        }
+      }
+
+      function showAnalysisStage() {
+        stageCover.style.opacity = "1";
+        stageAnalysis.classList.remove("stage-hidden");
+        stageAnalysis.classList.add("stage-show");
+
+        anime
+          .timeline({ easing: "easeOutQuad" })
+          .add({
+            targets: stageLoading,
+            opacity: [1, 0],
+            translateY: [0, -12],
+            scale: [1, 0.985],
+            duration: 520,
+          })
+          .add(
+            {
+              targets: stageAnalysis,
+              opacity: [0, 1],
+              translateY: [16, 0],
+              scale: [0.985, 1],
+              duration: 680,
+              begin: () => {
+                pipelineCols.forEach((col, index) => {
+                  setTimeout(() => {
+                    col.classList.add("show");
+                  }, 420 * index);
+                });
+              },
+              complete: () => {
+                stageCover.style.opacity = "0";
+                stageLoading.classList.add("hidden");
+                stageLoading.style.opacity = "";
+                stageLoading.style.transform = "";
+              },
+            },
+            "-=120"
+          );
+      }
+
+      function runLogs(target, speed) {
+        const lines = [
+          "Initializing vision pipeline...",
+          "Parsing multi-modal context...",
+          "Tokenizing spatial cues...",
+          "Mapping edges and contours...",
+          "Running alignment checks...",
+          "Aggregating feature vectors...",
+          "Updating latent reasoning...",
+          "Finalizing inference batch..."
+        ];
+        let index = 0;
+        const interval = setInterval(() => {
+          const line = document.createElement("div");
+          line.textContent = lines[index % lines.length];
+          target.appendChild(line);
+          target.scrollTop = target.scrollHeight;
+          index += 1;
+          if (index > 14) {
+            clearInterval(interval);
+          }
+        }, speed);
+      }
+
+      function startAnalysisView() {
+        uploadedList.innerHTML = "";
+        for (let i = 0; i < 6; i += 1) {
+          uploadedList.appendChild(createListItem(i));
+        }
+        vlmProgress1.style.width = "100%";
+        vlmProgress2.style.width = "100%";
+        logOne.innerHTML = "";
+        logTwo.innerHTML = "";
+        runLogs(logOne, 160);
+        runLogs(logTwo, 190);
+      }
+
+      loadButton.addEventListener("click", async () => {
+        loadButton.disabled = true;
+        loadButton.classList.add("cursor-not-allowed", "opacity-60");
+        galleryGrid.innerHTML = "";
+        emptyState.classList.remove("hidden");
+        await runSequence();
+        showAnalysisStage();
+        startAnalysisView();
+      });
+    </script>
+  </body>
+</html>
